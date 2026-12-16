@@ -46,6 +46,19 @@ def test_installer_script(name):
     assert "/ALLOWDOWNGRADE" in text
 
 
+@pytest.mark.parametrize("name", INSTALLERS)
+def test_no_line_starts_with_bracket_except_section_headers(name):
+    """iscc treats ANY line starting with '[' as a section tag, even inside
+    [Code] (a wrapped Pascal array literal broke the CI build once)."""
+    bad = [
+        (n, line) for n, line in enumerate(
+            (ROOT / name).read_text(encoding="utf-8-sig").splitlines(), 1)
+        if line.lstrip().startswith("[")
+        and not re.fullmatch(r"\[[A-Za-z]+\]", line.strip())
+    ]
+    assert not bad, bad
+
+
 def test_mutex_names_are_distinct():
     assert single_instance.MAIN_APP_MUTEX != single_instance.ADMIN_APP_MUTEX
 

@@ -162,8 +162,7 @@ begin
       Log('Downgrade from ' + Installed + ' allowed by /ALLOWDOWNGRADE')
     else
     begin
-      SuppressibleMsgBox(FmtMessage(CustomMessage('DowngradeBlocked'),
-        [Installed, '{#MyAppVersion}']), mbCriticalError, MB_OK, IDOK);
+      SuppressibleMsgBox(FmtMessage(CustomMessage('DowngradeBlocked'), [Installed, '{#MyAppVersion}']), mbCriticalError, MB_OK, IDOK);
       Result := False;
     end;
   end;
