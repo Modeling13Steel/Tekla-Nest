@@ -163,3 +163,12 @@ def test_close_guard_i18n_keys_exist():
     for key in keys:
         val = tr(key)
         assert val and len(val) > 2, f"Key {key!r} missing or too short: {val!r}"
+
+
+def test_purchase_only_export_keeps_close_guard_armed(tmp_path):
+    """A purchase-list-only workbook has no cut plan: closing must still warn."""
+    pres = _presenter_with_result()
+    assert pres.export_excel(str(tmp_path / "compra.xlsx"), purchase_only=True)
+    assert pres.result_exported is False
+    assert pres.export_excel(str(tmp_path / "full.xlsx"))
+    assert pres.result_exported is True

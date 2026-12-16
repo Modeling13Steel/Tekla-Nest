@@ -638,7 +638,10 @@ class NestPresenter(QObject):
                 milestone=self._milestone,
                 purchase_only=purchase_only,
             )
-            self._result_exported = True
+            # A purchase-only file holds no cut plan, so the close guard
+            # must still warn that the plan itself was never saved.
+            if not purchase_only:
+                self._result_exported = True
             self._complete_operation(operation)
             return True
         except Exception as exc:
