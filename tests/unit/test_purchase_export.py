@@ -194,7 +194,7 @@ def test_excel_purchase_only_is_single_supplier_sheet(tmp_path):
     assert wb.sheetnames == ["Purchase"]
     rows = [r for r in wb.active.iter_rows(values_only=True) if any(r)]
     assert rows[0][0] == "Purchase list"
-    assert ("Project Name: P1",) == rows[2][:1] and rows[3][0] == "Milestone: RC1"
+    assert rows[2][:1] == ("Project Name: P1",) and rows[3][0] == "Milestone: RC1"
     assert rows[4] == ("Profile", "Material", "Length (mm)", "Count", "Linear m")
     body = [r for r in rows[5:] if r[2] is not None]
     # Client bar excluded: HEA240/S235JR stays 2 x 6000.
