@@ -111,3 +111,9 @@ def test_prompt_export_excel_purchase_only_tickbox(qtbot, fake_file_dialog, monk
     presenter.export_excel.return_value = True
     assert nest_dialogs.prompt_export_excel(None, presenter) == "/tmp/pretend.out"
     assert presenter.export_excel.call_args.kwargs["purchase_only"] is True
+
+
+def test_default_filename_uses_project_and_milestone():
+    presenter = MagicMock(project_name='Obra 12/A: "Norte"', milestone="RC1")
+    assert nest_dialogs._default_filename(presenter, "pdf") == "Obra 12_A_ _Norte_ - RC1.pdf"
+    assert nest_dialogs._default_filename(MagicMock(project_name="", milestone=""), "csv") == ""

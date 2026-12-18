@@ -182,6 +182,8 @@ This creates:
 
 Keep the private key secret. The desktop app only receives the public key.
 
+Commit `src/tekla_nest/licensing/public_key.pem` right away. CI builds embed the committed file, so an uncommitted key produces builds that report "activated" but ask for the license again on every launch.
+
 ## Bootstrap the Firebase Functions Python environment
 
 Firebase CLI analyzes Python functions before deploying and expects a virtual environment at `license-server/functions/venv`. If this venv is missing, deploy fails with:
@@ -877,7 +879,7 @@ firebase functions:secrets:set JWT_PRIVATE_KEY < keys/private_key.pem
 firebase deploy --only functions
 ```
 
-JWT signing-key rotation invalidates existing local license tokens. Rebuild and redistribute the desktop app because it embeds the new public key.
+JWT signing-key rotation invalidates existing local license tokens. Commit the new `src/tekla_nest/licensing/public_key.pem`, then rebuild and redistribute the desktop app because it embeds the new public key.
 
 ## Security rules
 

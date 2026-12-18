@@ -6,6 +6,8 @@ in ``NestWindow`` tiny.
 """
 from __future__ import annotations
 
+import re
+
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -170,6 +172,14 @@ def _ask_scope_and_milestone(
     return scope, milestone_edit.text(), False, purchase_only
 
 
+def _default_filename(presenter, ext: str) -> str:
+    """Suggested save name: '<project> - <milestone>.<ext>' (Windows-safe), or ''."""
+    parts = (getattr(presenter, a, "") for a in ("project_name", "milestone"))
+    stem = " - ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", stem).strip(" .")
+    return f"{stem}.{ext}" if stem else ""
+
+
 def prompt_export_pdf(parent: QWidget, presenter) -> str:
     """Return the saved path on success or empty string otherwise."""
     scope, milestone, cancelled, _ = _ask_scope_and_milestone(parent, presenter)
@@ -177,7 +187,8 @@ def prompt_export_pdf(parent: QWidget, presenter) -> str:
         return ""
     presenter.milestone = milestone
     path, _ = QFileDialog.getSaveFileName(
-        parent, tr("dialogs.files.export_pdf"), "", tr("dialogs.files.pdf_filter")
+        parent, tr("dialogs.files.export_pdf"),
+        _default_filename(presenter, "pdf"), tr("dialogs.files.pdf_filter")
     )
     if not path or not presenter.export_pdf(path, scope=scope):
         return ""
@@ -196,7 +207,8 @@ def prompt_export_excel(parent: QWidget, presenter) -> str:
         return ""
     presenter.milestone = milestone
     path, _ = QFileDialog.getSaveFileName(
-        parent, tr("dialogs.files.export_excel"), "", tr("dialogs.files.excel_filter")
+        parent, tr("dialogs.files.export_excel"),
+        _default_filename(presenter, "xlsx"), tr("dialogs.files.excel_filter")
     )
     if not path or not presenter.export_excel(path, scope=scope, purchase_only=purchase_only):
         return ""
@@ -212,7 +224,8 @@ def prompt_export_csv(parent: QWidget, presenter) -> str:
     if scope is False:
         return ""
     path, _ = QFileDialog.getSaveFileName(
-        parent, tr("dialogs.files.export_csv"), "", tr("dialogs.files.csv_filter")
+        parent, tr("dialogs.files.export_csv"),
+        _default_filename(presenter, "csv"), tr("dialogs.files.csv_filter")
     )
     if not path or not presenter.export_csv(path, scope=scope):
         return ""

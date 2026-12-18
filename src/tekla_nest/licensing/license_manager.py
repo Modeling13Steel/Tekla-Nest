@@ -88,6 +88,13 @@ class LicenseManager:
         token = _require_string(data, "token", "Activation response did not include a token.")
         self._token = token
         self._save_token(license_key, token)
+        # Fail now if this build can't verify the token (public key / machine ID
+        # mismatch) instead of reporting success and re-prompting on next launch.
+        try:
+            self._load_and_verify()
+        except LicenseError:
+            self.deactivate()
+            raise
 
         log.info("License activated for %s", data.get("customer", ""))
         return data
