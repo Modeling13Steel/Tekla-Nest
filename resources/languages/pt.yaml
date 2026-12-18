@@ -147,6 +147,10 @@ toolbar:
   title_name: "Título {title}"
 
 chrome:
+  project_number:
+    label: Número de projeto Tekla
+    placeholder: "N.º projeto"
+    tooltip: "Número de projeto Tekla. Importar do Tekla só carrega peças se o modelo aberto tiver este número (Propriedades do projeto)."
   accessible_name: Barra superior da aplicação
   accessible_description: Marca, paleta de comandos, tema e idioma.
   command_palette:
@@ -214,6 +218,7 @@ status:
   csv_stock_empty: "CSV carregado — 0 entradas de stock encontradas. Verifique se quantidade e comprimento são diferentes de zero."
   csv_stock_loaded: "{count} entradas de stock carregadas para o separador 'Cliente'."
   tekla_not_detected: "Tekla Structures não detetado. Abra o Tekla e clique em 'Carregar do Tekla' para conectar."
+  tekla_project_loaded: "Carregado do Tekla: {name} · #{number} · {count} peças · {time}"
 
 operations:
   load_parts: Carregamento de peças
@@ -232,6 +237,11 @@ operations:
 errors:
   csv_load_title: "Erro ao carregar CSV"
   tekla_load_title: "Erro de ligação ao Tekla"
+  tekla_project:
+    title: "Falha na verificação do projeto Tekla"
+    field_empty: "Introduza primeiro o número de projeto Tekla."
+    model_missing: "O modelo Tekla aberto não tem número de projeto definido. No Tekla, abra Ficheiro > Propriedades do projeto, preencha o Número, guarde o modelo e tente novamente."
+    mismatch: "Modelo Tekla errado aberto: campo \"{expected}\" vs modelo aberto \"{actual}\" ({name}). Nada foi importado."
   operations:
     no_part_provider: Nenhuma origem de peças configurada.
     no_parts_loaded: Nenhuma peça carregada.

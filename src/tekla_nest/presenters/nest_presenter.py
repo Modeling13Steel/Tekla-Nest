@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import logging
 import sys
+import unicodedata
+from datetime import datetime
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
@@ -42,6 +44,25 @@ LOGGER = logging.getLogger(__name__)
 
 def _sort_parts(parts: list[PartEntry]) -> list[PartEntry]:
     return sorted(parts, key=lambda p: (p.profile.lower(), p.material.lower(), p.reference.lower()))
+
+
+def normalize_project_number(value: object) -> str:
+    """Comparison key: strip, collapse internal whitespace, casefold."""
+    return " ".join(str(value or "").split()).casefold()
+
+
+def display_text(value: object, limit: int = 80) -> str:
+    """Untrusted (Tekla-sourced) text made safe to show in one line.
+
+    Drops control/format chars (incl. bidi overrides), collapses
+    whitespace and clips to ``limit`` characters.
+    """
+    text = "".join(
+        ch for ch in str(value or "")
+        if ch.isspace() or not unicodedata.category(ch).startswith("C")
+    )
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _sort_stock(stock: list[StockEntry]) -> list[StockEntry]:
@@ -93,6 +114,10 @@ class NestPresenter(QObject):
         self._result_exported: bool = False
         self._attached_image_path: str | None = None  # Feedback #8
         self._project_name: str = ""
+        self._project_number: str = ""
+        self._expected_project_number: str = ""
+        self._tekla_loaded_at: datetime | None = None
+        self._tekla_loaded_count: int = 0
         self._milestone: str = ""
         self._busy_operations: set[str] = set()
         self._async_threads: list[QThread] = []
@@ -128,6 +153,52 @@ class NestPresenter(QObject):
         return self._project_name
 
     @property
+    def project_number(self) -> str:
+        """Project number of the currently loaded Tekla project, '' otherwise."""
+        return self._project_number
+
+    @property
+    def expected_project_number(self) -> str:
+        """Project number the user typed; Tekla imports must match it."""
+        return self._expected_project_number
+
+    @expected_project_number.setter
+    def expected_project_number(self, value: str) -> None:
+        self._expected_project_number = value or ""
+
+    @property
+    def tekla_banner_text(self) -> str:
+        """Localized 'Loaded from Tekla: …' notice, '' when not from Tekla."""
+        if self._tekla_loaded_at is None:
+            return ""
+        return tr(
+            "status.tekla_project_loaded",
+            name=display_text(self._project_name) or "—",
+            number=display_text(self._project_number, 40),
+            count=self._tekla_loaded_count,
+            time=self._tekla_loaded_at.strftime("%H:%M"),
+        )
+
+    def _forget_tekla_project(self) -> None:
+        self._project_number = ""
+        self._tekla_loaded_at = None
+
+    def _project_gate_error(self, provider: object) -> str:
+        """'' if the open model matches the typed number, else the warning."""
+        actual = str(getattr(provider, "project_number", "") or "")
+        expected = self._expected_project_number
+        if normalize_project_number(actual) == normalize_project_number(expected):
+            return ""
+        if not normalize_project_number(actual):
+            return tr("errors.tekla_project.model_missing")
+        return tr(
+            "errors.tekla_project.mismatch",
+            expected=display_text(expected, 40),
+            actual=display_text(actual, 40),
+            name=display_text(getattr(provider, "project_name", "")) or "—",
+        )
+
+    @property
     def milestone(self) -> str:
         return self._milestone
 
@@ -147,6 +218,11 @@ class NestPresenter(QObject):
         operation = "load_parts"
         if not self._begin_operation(operation):
             return
+        gate_title = tr("errors.tekla_project.title")
+        if not normalize_project_number(self._expected_project_number):
+            self.csv_error_occurred.emit(gate_title, tr("errors.tekla_project.field_empty"))
+            self._fail_operation(operation, gate_title)
+            return
         if self._part_provider is None:
             try:
                 from ..providers.tekla_provider import TeklaPartProvider
@@ -159,8 +235,18 @@ class NestPresenter(QObject):
                 self._fail_operation(operation, str(exc))
                 return
         try:
-            self._parts = _sort_parts(self._part_provider.get_parts())
+            parts = self._part_provider.get_parts()
+            gate_error = self._project_gate_error(self._part_provider)
+            if gate_error:
+                # Blocked: existing parts / loaded project stay untouched.
+                self.csv_error_occurred.emit(gate_title, gate_error)
+                self._fail_operation(operation, gate_title)
+                return
+            self._parts = _sort_parts(parts)
             self._project_name = getattr(self._part_provider, "project_name", "")
+            self._project_number = str(getattr(self._part_provider, "project_number", "") or "")
+            self._tekla_loaded_at = datetime.now()
+            self._tekla_loaded_count = sum(p.quantity for p in self._parts)
             self.parts_loaded.emit(self._parts)
             self.state_changed.emit()
             self._complete_operation(operation)
@@ -182,6 +268,7 @@ class NestPresenter(QObject):
             return
         try:
             self._parts = _sort_parts(load_parts_csv(path))
+            self._forget_tekla_project()
             if sys.stdout is not None:
                 print(f"[TEKLANEST] load_parts_from_csv OK  parts={len(self._parts)}", flush=True)
             self.parts_loaded.emit(self._parts)
@@ -233,6 +320,7 @@ class NestPresenter(QObject):
         if not self._begin_operation(operation):
             return
         self._parts = []
+        self._forget_tekla_project()
         self.parts_loaded.emit(self._parts)
         self._last_result = None
         self._attached_image_path = None

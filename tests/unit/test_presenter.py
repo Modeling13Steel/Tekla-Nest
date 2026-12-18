@@ -32,7 +32,9 @@ class TestPartLoading:
     def test_load_from_manual_provider(self, qtbot):
         provider = ManualPartProvider()
         provider.set_parts(_sample_parts())
+        provider.project_number = "P-1"
         presenter = NestPresenter(part_provider=provider)
+        presenter.expected_project_number = "p-1"  # import gate
 
         signals = []
         presenter.parts_loaded.connect(signals.append)
@@ -72,6 +74,7 @@ class TestPartLoading:
         # installed/running) surfaces via csv_error_occurred, not
         # error_occurred.
         presenter = NestPresenter()
+        presenter.expected_project_number = "P-1"  # pass the gate; fail on Tekla
         errors = []
         presenter.csv_error_occurred.connect(
             lambda title, detail: errors.append(detail)

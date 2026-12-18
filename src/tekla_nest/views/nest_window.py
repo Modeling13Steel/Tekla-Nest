@@ -11,8 +11,10 @@ import sys
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QLabel,
     QMainWindow,
     QMessageBox,
+    QSizePolicy,
     QSplitter,
     QTabWidget,
     QVBoxLayout,
@@ -24,6 +26,7 @@ from ..design_system import set_accessibility, set_action_enabled
 from ..design_system.tokens import Theme
 from ..i18n import available_languages, current_language, set_language, tr, tr_error
 from ..presenters.nest_presenter import NestPresenter
+from ..services.preferences_store import get_preference, set_preference
 from ..services.theme_service import ThemeService
 from .color_dialog import ColorSchemaDialog
 from .command_palette import CommandPalette
@@ -122,7 +125,17 @@ class NestWindow(QMainWindow):
 
         self._chrome = AppChrome(cfg.logo_path, cfg.title, cfg.background)
         self._kpi_strip = KpiStrip()
+        # Loaded-from-Tekla notice. PlainText: the project name comes from
+        # the Tekla model and must never be interpreted as rich text.
+        self._project_banner = QLabel()
+        self._project_banner.setObjectName("teklaProjectBanner")
+        self._project_banner.setTextFormat(Qt.TextFormat.PlainText)
+        self._project_banner.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
+        )
+        self._project_banner.hide()
         layout.addWidget(self._chrome)
+        layout.addWidget(self._project_banner)
         layout.addWidget(self._kpi_strip)
         layout.addWidget(splitter)
         self.setCentralWidget(central)
@@ -153,6 +166,10 @@ class NestWindow(QMainWindow):
             if action is not None:
                 self._chrome.add_action(action)
 
+        project_input = self._chrome.project_input
+        project_input.setText(str(get_preference("tekla_project_number", "") or "")[:64])
+        self._pres.expected_project_number = project_input.text()
+        project_input.textChanged.connect(self._on_project_number_changed)
         self._chrome.language_changed.connect(self._set_language)
         self._chrome.palette_requested.connect(self._open_palette)
         self._chrome.theme_toggled.connect(self._apply_theme)
@@ -181,6 +198,7 @@ class NestWindow(QMainWindow):
         self._pres.operation_completed.connect(self._on_operation_completed)
         self._pres.operation_failed.connect(self._on_operation_failed)
         self._pres.state_changed.connect(self._sync_action_state)
+        self._pres.state_changed.connect(self._refresh_project_banner)
 
         self._report_preview.bar_move_requested.connect(self._on_bar_move)
         self._report_preview.preview_error.connect(self._show_error)
@@ -217,6 +235,16 @@ class NestWindow(QMainWindow):
         )
         if reply == QMessageBox.StandardButton.Yes:
             self._pres.clear_parts()
+
+    def _on_project_number_changed(self, text: str) -> None:
+        self._pres.expected_project_number = text
+        set_preference("tekla_project_number", text)
+
+    def _refresh_project_banner(self) -> None:
+        text = self._pres.tekla_banner_text
+        self._project_banner.setText(text)
+        self._project_banner.setToolTip(text)
+        self._project_banner.setVisible(bool(text))
 
     def _on_load_stock_csv(self) -> None:
         prompt_load_stock_csv(self, self._pres)
@@ -512,6 +540,7 @@ class NestWindow(QMainWindow):
 
     def _retranslate(self) -> None:
         retranslate_window(self)
+        self._refresh_project_banner()
 
     @staticmethod
     def _operation_label(operation: str) -> str:
