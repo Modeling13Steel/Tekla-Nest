@@ -35,7 +35,7 @@ class AppConfig:
     icon_path: Path = field(
         default_factory=lambda: _BASE_DIR / "resources" / "logo_cut_bar_mark.ico"
     )
-    version: str = "2.1.0"
+    version: str = "2.2.0"
     language: str = "en"
 
     # Theme

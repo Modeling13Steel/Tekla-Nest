@@ -266,3 +266,28 @@ def test_error_dialog_is_plain_text(qtbot, monkeypatch):
     window._chrome.project_input.setText("P-1")
     pres.load_parts_from_provider()
     assert seen == [Qt.TextFormat.PlainText]
+
+
+def test_csv_load_forgets_tekla_project_name(qtbot, tmp_path):
+    """A CSV job must not carry the previous Tekla project name into its reports."""
+    pres, _ = _presenter("P-1", "P-1")
+    pres.load_parts_from_provider()
+    assert pres.project_name == "Ponte Norte"
+    csv = tmp_path / "parts.csv"
+    csv.write_text("Quantidade;comprimento;referencia;perfil;material\n3;2500;C1;HEA240;S275JR\n",
+                   encoding="utf-8")
+    pres.load_parts_from_csv(str(csv))
+    assert pres.project_name == ""
+
+
+@pytest.mark.parametrize("lang,text", [("en", "All profiles"), ("pt", "Todos os perfis")])
+def test_report_filter_label_translated(lang, text):
+    """'report:' was defined twice per language file; the second hid report.filter."""
+    from tekla_nest.i18n import set_language, tr
+
+    set_language(lang)
+    try:
+        assert tr("report.filter.all") == text
+        assert tr("report.title") != "report.title"
+    finally:
+        set_language("en")

@@ -201,10 +201,6 @@ insights:
     title: "Materiais misturados em {profile}"
     detail: "{material_count} materiais diferentes — reagrupar reduz o setup."
 
-report:
-  filter:
-    all: Todos os perfis
-
 status:
   ready: Pronto.
   image_attached: Imagem anexada ao relatorio.
@@ -319,6 +315,8 @@ errors:
     license_key_required: A chave de licença é obrigatória.
 
 report:
+  filter:
+    all: Todos os perfis
   title: Plano de Corte
   logo_alt: Logotipo M13S Nest
   generated_at: Gerado em

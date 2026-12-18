@@ -1,6 +1,6 @@
 [project]
 name = "tekla-nest"
-version = "2.1.0"
+version = "2.2.0"
 description = "1D cutting optimization for steel bar stock"
 readme = "README.md"
 authors = [

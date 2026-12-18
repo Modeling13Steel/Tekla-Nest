@@ -201,10 +201,6 @@ insights:
     title: "Mixed materials on {profile}"
     detail: "{material_count} different materials used — re-group to reduce setup."
 
-report:
-  filter:
-    all: All profiles
-
 status:
   ready: Ready.
   image_attached: Report image attached.
@@ -319,6 +315,8 @@ errors:
     license_key_required: License key is required.
 
 report:
+  filter:
+    all: All profiles
   title: Cut Plan
   logo_alt: M13S Nest logo
   generated_at: Generated at

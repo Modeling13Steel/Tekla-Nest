@@ -181,6 +181,7 @@ class NestPresenter(QObject):
         )
 
     def _forget_tekla_project(self) -> None:
+        self._project_name = ""
         self._project_number = ""
         self._tekla_loaded_at = None
 
