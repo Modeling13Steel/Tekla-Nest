@@ -172,12 +172,39 @@ def _ask_scope_and_milestone(
     return scope, milestone_edit.text(), False, purchase_only
 
 
-def _default_filename(presenter, ext: str) -> str:
-    """Suggested save name: '<project> - <milestone>.<ext>' (Windows-safe), or ''."""
-    parts = (getattr(presenter, a, "") for a in ("project_name", "milestone"))
-    stem = " - ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
-    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", stem).strip(" .")
-    return f"{stem}.{ext}" if stem else ""
+_MAX_SEGMENT = 60  # per untrusted segment (project id, milestone)
+_MAX_STEM = 150  # whole stem; keeps full paths well under Windows MAX_PATH (260)
+_INVALID_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
+_WHITESPACE = re.compile(r"[ \t\n\r\f\v]+")  # not \s: it also matches \x1c-\x1f
+_RESERVED = re.compile(r"(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(\..*)?", re.IGNORECASE)
+
+
+def safe_filename_segment(value) -> str:
+    """Turn untrusted text (Tekla project id, milestone) into one safe
+    Windows filename segment: no separators/invalid/control chars, no
+    leading '..', no bare reserved device name, length-capped. Non-str or
+    blank input gives ''."""
+    if not isinstance(value, str):
+        return ""
+    s = _INVALID_CHARS.sub("_", _WHITESPACE.sub(" ", value))
+    s = s.strip(" .-")[:_MAX_SEGMENT].rstrip(" .-")
+    if _RESERVED.fullmatch(s):
+        s = "_" + s
+    return s
+
+
+def _default_filename(presenter, ext: str, operation: str = "Report") -> str:
+    """Suggested save name '<project-id>-Nesting-<operation>-<milestone>.<ext>';
+    empty id/milestone segments are dropped with their dash. ``operation`` is
+    'Report' or 'Purchase' (literal, never translated)."""
+    parts = (
+        safe_filename_segment(getattr(presenter, "project_number", "")),
+        "Nesting",
+        operation,
+        safe_filename_segment(getattr(presenter, "milestone", "")),
+    )
+    stem = "-".join(p for p in parts if p)[:_MAX_STEM].rstrip(" .-")
+    return f"{stem}.{ext}"
 
 
 def prompt_export_pdf(parent: QWidget, presenter) -> str:
@@ -208,7 +235,8 @@ def prompt_export_excel(parent: QWidget, presenter) -> str:
     presenter.milestone = milestone
     path, _ = QFileDialog.getSaveFileName(
         parent, tr("dialogs.files.export_excel"),
-        _default_filename(presenter, "xlsx"), tr("dialogs.files.excel_filter")
+        _default_filename(presenter, "xlsx", "Purchase" if purchase_only else "Report"),
+        tr("dialogs.files.excel_filter"),
     )
     if not path or not presenter.export_excel(path, scope=scope, purchase_only=purchase_only):
         return ""
