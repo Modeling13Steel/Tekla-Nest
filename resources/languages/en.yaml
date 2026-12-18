@@ -213,6 +213,7 @@ status:
   csv_parts_empty: "CSV loaded — 0 parts found. Check that quantidade and comprimento are non-zero."
   csv_stock_empty: "CSV loaded — 0 stock entries found. Check that quantidade and comprimento are non-zero."
   csv_stock_loaded: "{count} stock entries loaded into the Client tab."
+  trim_upsized: "Spare {mm} mm moved {count} bar(s) to a longer length (+{metres} m)."
   tekla_not_detected: "Tekla Structures not detected. Open Tekla and click 'Load from Tekla' to connect."
 
 operations:

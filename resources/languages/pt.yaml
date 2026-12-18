@@ -213,6 +213,7 @@ status:
   csv_parts_empty: "CSV carregado — 0 peças encontradas. Verifique se quantidade e comprimento são diferentes de zero."
   csv_stock_empty: "CSV carregado — 0 entradas de stock encontradas. Verifique se quantidade e comprimento são diferentes de zero."
   csv_stock_loaded: "{count} entradas de stock carregadas para o separador 'Cliente'."
+  trim_upsized: "A sobra de {mm} mm passou {count} barra(s) para um comprimento maior (+{metres} m)."
   tekla_not_detected: "Tekla Structures não detetado. Abra o Tekla e clique em 'Carregar do Tekla' para conectar."
 
 operations:

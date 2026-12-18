@@ -17,9 +17,40 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 
 from ..models import BarResult, CutPiece, ProfileResult, StockBar
+from ..models.naming import canonical_name
 from .cutting_stock import EPS, CuttingStock, Stock
 
 CLIENT_SOURCE = "Cliente"
+
+
+def trim_upsizes(bars: list[BarResult], stock: list[StockBar]) -> tuple[int, float]:
+    """Bars bought at a longer length ONLY because of ``end_trim``.
+
+    A trimmed bar counts when its content (pieces + kerf, no trim) fits a
+    shorter stock length of the same source and material, but no shorter
+    length fits it *with* the trim. Returns ``(count, extra_mm)`` where
+    ``extra_mm`` sums ``original_length`` minus the shortest such length.
+
+    ponytail: ignores stock quantities (market stock is plentiful); a
+    shorter length that was already used up is still counted.
+    """
+    lengths: dict[tuple[str, str], set[float]] = {}
+    for s in stock:
+        lengths.setdefault((s.source, canonical_name(s.material)), set()).add(s.length)
+    count, extra = 0, 0.0
+    for b in bars:
+        if b.end_trim <= 0:
+            continue
+        need = b.used_length - b.end_trim
+        shorter = [ln for ln in lengths.get((b.source, canonical_name(b.material)), ())
+                   if ln < b.original_length - EPS]
+        if any(need + b.end_trim <= ln + EPS for ln in shorter):
+            continue  # a shorter bar fits even with the trim: not trim-caused
+        fits = [ln for ln in shorter if need <= ln + EPS]
+        if fits:
+            count += 1
+            extra += b.original_length - min(fits)
+    return count, extra
 
 
 @dataclass
@@ -162,12 +193,15 @@ class NestEngine:
             waste_pct = 100.0 if unfit else 0.0
             scrap_pct = 0.0
 
+        upsized, extra = trim_upsizes(result_bars, bars) if self.end_trim > 0 else (0, 0.0)
         return ProfileResult(
             profile="",
             bars=result_bars,
             waste_pct=waste_pct,
             scrap_pct=scrap_pct,
             unfit_pieces=unfit,
+            trim_upsized_bars=upsized,
+            trim_extra_mm=extra,
         )
 
     @staticmethod
