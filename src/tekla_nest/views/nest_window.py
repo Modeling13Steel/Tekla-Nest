@@ -418,6 +418,7 @@ class NestWindow(QMainWindow):
         box.setWindowTitle(tr("dialogs.messages.error_title"))
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowFlags(box.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+        box.setTextFormat(Qt.TextFormat.PlainText)  # detail may carry Tekla strings
         box.setText(title)
         box.setInformativeText(detail)
         copy_btn = box.addButton(

@@ -250,3 +250,19 @@ def test_html_report_escapes_project_name():
     html = render_report_html(NestResult(), project_name="<img src=x onerror=alert(1)>")
     assert "<img src=x" not in html
     assert "&lt;img src=x onerror=alert(1)&gt;" in html
+
+
+def test_error_dialog_is_plain_text(qtbot, monkeypatch):
+    """Tekla strings in the gate warning must never render as rich text."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from tekla_nest.views.nest_window import NestWindow
+
+    seen = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: seen.append(self.textFormat()) or 0)
+    pres, _ = _presenter("<b>X</b>", "P-1", name='<img src="file:///x">')
+    window = NestWindow(pres)
+    qtbot.addWidget(window)
+    window._chrome.project_input.setText("P-1")
+    pres.load_parts_from_provider()
+    assert seen == [Qt.TextFormat.PlainText]
