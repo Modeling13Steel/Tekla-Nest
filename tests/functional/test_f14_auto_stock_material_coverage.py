@@ -67,8 +67,9 @@ def test_auto_stock_covers_custom_profile_and_material(presenter):
     presenter.auto_populate_stock()
     presenter.run_optimization()
     pr = presenter._last_result.profiles[0]
-    assert pr.profile == "L60x60x6"
-    assert pr.material == "AlMgSi"
+    # Increment 0: names are displayed in canonical (upper, space-free) form.
+    assert pr.profile == "L60X60X6"
+    assert pr.material == "ALMGSI"
     assert len(pr.bars) >= 1
 
 

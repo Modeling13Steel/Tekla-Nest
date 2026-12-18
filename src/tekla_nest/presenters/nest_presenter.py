@@ -30,6 +30,7 @@ from ..models import (
     StockBar,
     StockEntry,
 )
+from ..models.naming import canonical_name
 from ..observability import log_ui_event, redact
 from ..providers.base_provider import PartProvider
 from ..services.csv_loader import CsvError, load_parts_csv, load_stock_csv
@@ -390,8 +391,8 @@ class NestPresenter(QObject):
         if not self._begin_operation(operation):
             return
         pairs = sorted({
-            (p.profile.strip(), (p.material or "").strip())
-            for p in self._parts if p.profile
+            (canonical_name(p.profile), canonical_name(p.material))
+            for p in self._parts if canonical_name(p.profile)
         })
         if not pairs:
             self.notice.emit(
@@ -411,24 +412,24 @@ class NestPresenter(QObject):
         full_stock = base_stock
         max_piece: dict[tuple[str, str], float] = {}
         for p in self._parts:
-            profile = (p.profile or "").strip()
+            profile = canonical_name(p.profile)
             if not profile:
                 continue
-            material = (p.material or "").strip()
-            key = (profile.lower(), material.lower())
+            material = canonical_name(p.material)
+            key = (profile, material)
             if p.length > max_piece.get(key, 0.0):
                 max_piece[key] = float(p.length)
         max_stock: dict[tuple[str, str], float] = {}
         for s in full_stock:
-            key = (s.profile.strip().lower(), s.material.strip().lower())
+            key = (canonical_name(s.profile), canonical_name(s.material))
             if s.length > max_stock.get(key, 0.0):
                 max_stock[key] = float(s.length)
         for p in self._parts:
-            profile = (p.profile or "").strip()
+            profile = canonical_name(p.profile)
             if not profile:
                 continue
-            material = (p.material or "").strip()
-            key = (profile.lower(), material.lower())
+            material = canonical_name(p.material)
+            key = (profile, material)
             needed = max_piece.get(key, 0.0)
             if needed <= max_stock.get(key, 0.0):
                 continue
@@ -539,11 +540,10 @@ class NestPresenter(QObject):
             self._last_result = nest_result
             self._result_exported = False
             self.result_ready.emit(nest_result)
-            self.optimization_summary_changed.emit(
-                OptimizationSummary.from_nest_result(nest_result)
-            )
+            summary = self._emit_summary(nest_result)
             self.state_changed.emit()
             self._complete_operation(operation)
+            self._emit_trim_notice(summary)
         except Exception as exc:
             LOGGER.exception("Optimization failed")
             self._fail_operation(operation, f"Failed to optimize: {redact(exc)}")
@@ -896,30 +896,30 @@ class NestPresenter(QObject):
         against stock of THAT material only. Mixing materials would
         produce a structurally invalid cut plan.
         """
+        profile = canonical_name(profile)
+        material = canonical_name(material)
         fallback_material = material
         if not fallback_material:
             for p in profile_parts:
-                if p.material:
-                    fallback_material = p.material
+                if canonical_name(p.material):
+                    fallback_material = canonical_name(p.material)
                     break
 
         def _material_matches(stock_mat: str) -> bool:
             # If the part group has no material declared, accept any
             # stock material (legacy behaviour). Otherwise the stock
-            # material must match (case-insensitive, trimmed) — empty
-            # stock material is treated as the fallback and accepted.
+            # material must match (``canonical_name``) — empty stock
+            # material is treated as the fallback and accepted.
             if not material:
                 return True
-            sm = (stock_mat or "").strip().lower()
-            if not sm:
-                return True
-            return sm == material.strip().lower()
+            sm = canonical_name(stock_mat)
+            return not sm or sm == material
 
         entries: list[StockEntry] = []
 
         # Client stock with priority boost
         for s in client_stock:
-            if s.profile.strip().lower() != profile.strip().lower():
+            if canonical_name(s.profile) != profile:
                 continue
             if not _material_matches(s.material):
                 continue
@@ -928,15 +928,15 @@ class NestPresenter(QObject):
                     quantity=s.quantity,
                     length=s.length,
                     priority=s.priority - 1000,
-                    profile=s.profile,
-                    material=s.material or fallback_material,
+                    profile=profile,
+                    material=canonical_name(s.material) or fallback_material,
                     source="Cliente",
                 )
             )
 
         # Market stock
         for s in market_stock:
-            if s.profile.strip().lower() != profile.strip().lower():
+            if canonical_name(s.profile) != profile:
                 continue
             if not _material_matches(s.material):
                 continue
@@ -945,8 +945,8 @@ class NestPresenter(QObject):
                     quantity=s.quantity,
                     length=s.length,
                     priority=s.priority,
-                    profile=s.profile,
-                    material=s.material or fallback_material,
+                    profile=profile,
+                    material=canonical_name(s.material) or fallback_material,
                     source="Mercado",
                 )
             )
@@ -977,10 +977,11 @@ class NestPresenter(QObject):
     ) -> NestResult:
         # Feedback #5 — group by (profile, material) so the same
         # profile in two materials does not collapse into one nest.
+        # Names are canonicalised so "hea 240" and "HEA240" are one group.
         groups: list[tuple[str, str]] = sorted({
-            (p.profile, p.material or "")
+            (canonical_name(p.profile), canonical_name(p.material))
             for p in parts
-            if p.profile
+            if canonical_name(p.profile)
         })
         nest_result = NestResult()
 
@@ -990,7 +991,8 @@ class NestPresenter(QObject):
                 progress(label)
             group_parts = [
                 p for p in parts
-                if p.profile == profile and (p.material or "") == material
+                if canonical_name(p.profile) == profile
+                and canonical_name(p.material) == material
             ]
             pieces = NestPresenter._expand_parts(group_parts)
             stock_bars = NestPresenter._build_stock_for(
@@ -1038,12 +1040,26 @@ class NestPresenter(QObject):
     ) -> None:
         self._last_result = result
         self.result_ready.emit(result)
-        self.optimization_summary_changed.emit(
-            OptimizationSummary.from_nest_result(result)
-        )
+        summary = self._emit_summary(result)
         self.state_changed.emit()
         self._complete_operation(operation)
+        self._emit_trim_notice(summary)
         self._discard_thread(thread)
+
+    def _emit_summary(self, result: NestResult) -> OptimizationSummary | None:
+        summary = OptimizationSummary.from_nest_result(result)
+        self.optimization_summary_changed.emit(summary)
+        return summary
+
+    def _emit_trim_notice(self, summary: OptimizationSummary | None) -> None:
+        # After _complete_operation so "completed" does not overwrite it.
+        if summary and summary.trim_upsized_bars:
+            self.notice.emit(tr(
+                "status.trim_upsized",
+                mm=f"{self._engine.end_trim:.0f}",
+                count=summary.trim_upsized_bars,
+                metres=f"{summary.trim_extra_m:.1f}",
+            ))
 
     def _on_async_optimization_failed(
         self,

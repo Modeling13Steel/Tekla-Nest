@@ -31,6 +31,7 @@ from dataclasses import asdict, dataclass, field
 
 from tekla_nest.config.app_config import get_config
 from tekla_nest.models import PartEntry, StockEntry
+from tekla_nest.models.naming import canonical_name
 from tekla_nest.presenters.nest_presenter import NestPresenter
 from tekla_nest.services.nest_engine import NestEngine
 from tekla_nest.services.stock_rules import generate_default_stock
@@ -266,7 +267,8 @@ def run(inst: Instance, kerf: float = 0.0, trim: float = 0.0,
     bars = unfit = 0
     for prof in res.profiles:
         gparts = [p for p in inst.parts
-                  if p.profile == prof.profile and (p.material or "") == prof.material]
+                  if canonical_name(p.profile) == prof.profile
+                  and canonical_name(p.material) == prof.material]
         pieces = [p.length for p in gparts for _ in range(p.quantity)]
         stock = NestPresenter._build_stock_for(prof.profile, prof.material, gparts,
                                                market, inst.client)

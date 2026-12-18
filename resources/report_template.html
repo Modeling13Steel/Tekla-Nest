@@ -227,8 +227,7 @@
 
 {% for profile in result.profiles %}
 {% set profile_idx = loop.index0 %}
-{% set prep_key = (profile.profile|lower|trim, (profile.material or '')|lower|trim) %}
-{% set prep = prep_by_key.get(prep_key) %}
+{% set prep = prep_for(profile) %}
 <div class="profile-section">
   <h2>{{ profile.profile }}{% if profile.material %} / {{ profile.material }}{% endif %} &mdash; {{ labels.waste }}: {{ "%.2f"|format(profile.waste_pct) }}%</h2>
 

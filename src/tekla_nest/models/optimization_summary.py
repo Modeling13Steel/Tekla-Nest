@@ -22,6 +22,9 @@ class OptimizationSummary:
     bars_used: int
     unfit_count: int
     profile_count: int
+    trim_upsized_bars: int = 0
+    """Bars pushed to a longer stock length only by 'Spare 100 mm / bar'."""
+    trim_extra_m: float = 0.0
 
     @classmethod
     def from_nest_result(cls, result: NestResult | None) -> OptimizationSummary | None:
@@ -36,6 +39,8 @@ class OptimizationSummary:
             bars_used=bars_used,
             unfit_count=unfit_count,
             profile_count=len(profiles),
+            trim_upsized_bars=sum(p.trim_upsized_bars for p in profiles),
+            trim_extra_m=sum(p.trim_extra_mm for p in profiles) / 1000.0,
         )
 
     @property

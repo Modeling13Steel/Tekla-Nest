@@ -119,18 +119,16 @@ def render_report_html(
      # × counts + totals) renders above each profile's cut table. Driven
      # by the shared `aggregate_prep` so HTML / Excel / CSV / in-app
      # purchase table never drift.
-    from .bar_aggregation import aggregate_prep, filter_result
+    from .bar_aggregation import aggregate_prep, filter_result, scope_key
     result = filter_result(result, scope)
-    prep_by_key: dict[tuple[str, str], object] = {}
-    for prep in aggregate_prep(result, scope=None):
-        prep_by_key[(prep.profile.strip().lower(), (prep.material or "").strip().lower())] = prep
+    prep_by_key = {scope_key(p.profile, p.material): p for p in aggregate_prep(result, scope=None)}
 
     html = template.render(
         config=cfg,
         labels=labels,
         tokens=tokens,
         result=result,
-        prep_by_key=prep_by_key,
+        prep_for=lambda prof: prep_by_key.get(scope_key(prof.profile, prof.material)),
         logo_b64=logo_b64,
         logo_mime=logo_mime,
         attached_image_b64=attached_b64,

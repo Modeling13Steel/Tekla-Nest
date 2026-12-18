@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ..config.app_config import get_config
 from ..models import NestResult
+from .bar_aggregation import scope_key
 from .report_labels import report_labels
 
 LOGGER = logging.getLogger(__name__)
@@ -136,10 +137,7 @@ def export_excel(
 
     # ── Per-profile sections ──────────────────────────────────
     preps = aggregate_prep(result)
-    prep_by_key = {
-        (p.profile.lower().strip(), (p.material or "").lower().strip()): p
-        for p in preps
-    }
+    prep_by_key = {scope_key(p.profile, p.material): p for p in preps}
 
     WASTE_FILL = PatternFill("solid", fgColor="CCCCCC")
     CUT_COLORS = ["4472C4", "ED7D31", "A9D18E", "FF0000", "70AD47", "FFC000"]
@@ -172,8 +170,7 @@ def export_excel(
         current_row += 1
 
         # b. Prep summary row — merged
-        prof_key = (prof.profile.lower().strip(), (prof.material or "").lower().strip())
-        prep = prep_by_key.get(prof_key)
+        prep = prep_by_key.get(scope_key(prof.profile, prof.material))
         if prep:
             prep_parts = ", ".join(f"{cnt}× {length_mm:.0f}mm" for length_mm, cnt in prep.by_length)
             prep_text = f"Prep: {prep_parts} | {prep.total_bars} bars · {prep.linear_m:.1f} m"
@@ -323,7 +320,7 @@ def _write_purchase_sheet(wb, result, cfg, labels,
     agg: dict[tuple[str, str, float], int] = {}
     for prof in result.profiles:
         for bar in prof.bars:
-            key = (prof.profile, prof.material or bar.material,
+            key = (*scope_key(prof.profile, prof.material or bar.material),
                    float(bar.original_length))
             agg[key] = agg.get(key, 0) + 1
 
