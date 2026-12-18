@@ -12,11 +12,13 @@ def test_lazy_provider_created_when_none():
     from tekla_nest.presenters.nest_presenter import NestPresenter
 
     pres = NestPresenter()
+    pres.expected_project_number = "P-1"  # import gate
     assert pres._part_provider is None
 
     fake_provider = MagicMock()
     fake_provider.get_parts.return_value = []
     fake_provider.project_name = ""
+    fake_provider.project_number = "P-1"
 
     with patch(
         "tekla_nest.providers.tekla_provider.TeklaPartProvider",
@@ -32,6 +34,7 @@ def test_lazy_provider_creation_failure_emits_csv_error_occurred():
     from tekla_nest.presenters.nest_presenter import NestPresenter
 
     pres = NestPresenter()
+    pres.expected_project_number = "P-1"  # import gate
     csv_errors: list[tuple[str, str]] = []
     pres.csv_error_occurred.connect(lambda t, d: csv_errors.append((t, d)))
 
@@ -53,6 +56,7 @@ def test_get_parts_failure_emits_csv_error_occurred():
     from tekla_nest.presenters.nest_presenter import NestPresenter
 
     pres = NestPresenter()
+    pres.expected_project_number = "P-1"  # import gate
     csv_errors: list[tuple[str, str]] = []
     pres.csv_error_occurred.connect(lambda t, d: csv_errors.append((t, d)))
 
@@ -82,6 +86,7 @@ def test_get_parts_failure_with_existing_provider_emits_csv_error_occurred():
     fake_provider.get_parts.side_effect = RuntimeError("Model is not open.")
 
     pres = NestPresenter(part_provider=fake_provider)
+    pres.expected_project_number = "P-1"  # import gate
     csv_errors: list[tuple[str, str]] = []
     pres.csv_error_occurred.connect(lambda t, d: csv_errors.append((t, d)))
 
@@ -100,6 +105,7 @@ def test_retry_succeeds_after_first_failure():
     from tekla_nest.presenters.nest_presenter import NestPresenter
 
     pres = NestPresenter()
+    pres.expected_project_number = "P-1"  # import gate
     parts_received: list = []
     pres.parts_loaded.connect(lambda p: parts_received.extend(p))
 
@@ -118,6 +124,7 @@ def test_retry_succeeds_after_first_failure():
     fake_provider = MagicMock()
     fake_provider.get_parts.side_effect = _get_parts
     fake_provider.project_name = ""
+    fake_provider.project_number = "P-1"
 
     with patch(
         "tekla_nest.providers.tekla_provider.TeklaPartProvider",
@@ -160,6 +167,7 @@ def test_csv_error_still_emits_for_parts(monkeypatch):
     from tekla_nest.services.csv_loader import CsvError
 
     pres = NestPresenter()
+    pres.expected_project_number = "P-1"  # import gate
     csv_errors: list = []
     pres.csv_error_occurred.connect(lambda t, d: csv_errors.append((t, d)))
 

@@ -128,8 +128,22 @@ def _read_path_values(winreg, key) -> str | None:
     return None
 
 
+def _find_via_active_window() -> str | None:
+    """Detect the most recently *used* running Tekla from the window Z-order.
+
+    In-process Win32 calls only (no subprocess), so it is cheap enough to
+    run before the registry lookup.
+    """
+    exe = _last_active_tekla_exe()
+    return resolve_tekla_bin(exe) if exe else None
+
+
 def _find_via_process() -> str | None:
-    """Detect Tekla from a running TeklaStructures.exe process."""
+    """Detect Tekla from the newest-started TeklaStructures.exe process.
+
+    Spawns PowerShell / pwsh / wmic (up to 5 s each), so it runs only after
+    the registry lookup has failed.
+    """
     # Windows-only routine, but guard CREATE_NO_WINDOW for safety.
     kwargs: dict = {}
     if sys.platform == "win32":
@@ -152,6 +166,59 @@ def _find_via_process() -> str | None:
     return None
 
 
+def _last_active_tekla_exe() -> str | None:
+    """Exe path of the TeklaStructures.exe owning the top-most window, or None.
+
+    Walks top-level windows front-to-back (GetTopWindow/GetWindow(GW_HWNDNEXT)
+    is documented Z-order), so the first Tekla hit is the last one activated.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32.GetTopWindow.restype = wintypes.HWND
+        user32.GetTopWindow.argtypes = [wintypes.HWND]
+        user32.GetWindow.restype = wintypes.HWND
+        user32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+        GW_HWNDNEXT, PROCESS_QUERY_LIMITED_INFORMATION = 2, 0x1000
+        seen: set[int] = set()
+        hwnd = user32.GetTopWindow(None)
+        while hwnd:
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if user32.IsWindowVisible(hwnd) and pid.value not in seen:
+                seen.add(pid.value)
+                handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+                if handle:
+                    try:
+                        buf = ctypes.create_unicode_buffer(1024)
+                        size = wintypes.DWORD(len(buf))
+                        if (
+                            kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size))
+                            and Path(buf.value).name.lower() == "teklastructures.exe"
+                        ):
+                            return buf.value
+                    finally:
+                        kernel32.CloseHandle(handle)
+            hwnd = user32.GetWindow(hwnd, GW_HWNDNEXT)
+    except Exception:
+        log.debug("Z-order Tekla lookup failed", exc_info=True)
+    return None
+
+
 def _process_commands() -> list[list[str]]:
     cmds: list[list[str]] = []
     for shell in ("powershell", "pwsh"):
@@ -160,6 +227,7 @@ def _process_commands() -> list[list[str]]:
                 shell, "-NoProfile", "-Command",
                 "(Get-CimInstance Win32_Process "
                 "-Filter \"Name = 'TeklaStructures.exe'\" "
+                "| Sort-Object CreationDate -Descending "
                 "| Select-Object -ExpandProperty ExecutablePath)",
             ])
     if shutil.which("wmic"):
@@ -184,12 +252,21 @@ def _find_via_filesystem() -> str | None:
 def find_tekla_bin() -> str | None:
     """Auto-detect the Tekla Structures bin folder.
 
-    Probes in order: environment variables → Windows registry →
-    running process → filesystem scan.  Returns ``None`` on non-Windows.
+    Probes in order: environment variables → last-used Tekla window →
+    Windows registry → running process list → filesystem scan.  The
+    window lookup wins over the registry so that, with several Tekla
+    versions open, we load the Open API of the one the user last worked in
+    (Open API only connects to a Tekla of its own version).  The process
+    list spawns PowerShell, so it stays behind the instant registry read:
+    with Tekla closed, startup must not wait on subprocess timeouts.
+    Returns ``None`` on non-Windows.
     """
     if sys.platform != "win32":
         return None
-    for finder in (_find_via_env, _find_via_registry, _find_via_process, _find_via_filesystem):
+    for finder in (
+        _find_via_env, _find_via_active_window, _find_via_registry,
+        _find_via_process, _find_via_filesystem,
+    ):
         result = finder()
         if result:
             log.info("Tekla bin found via %s: %s", finder.__name__, result)
@@ -287,6 +364,17 @@ def get_project_name(model) -> str:
     try:
         info = model.GetProjectInfo()
         return str(info.Name or "").strip()
+    except Exception:
+        return ""
+
+
+def get_project_number(model) -> str:
+    """Return ProjectInfo.ProjectNumber, or '' on any error / missing value.
+
+    Unverified against a live Tekla: read defensively via getattr.
+    """
+    try:
+        return str(getattr(model.GetProjectInfo(), "ProjectNumber", "") or "").strip()
     except Exception:
         return ""
 

@@ -68,3 +68,36 @@ class TestGetReportProperty:
     def test_float_property(self):
         obj = type("FakeObj", (), {"GetReportProperty": lambda self, n, d: (True, 3000.0)})()
         assert get_report_property(obj, "LENGTH", 0.0) == 3000.0
+
+
+def test_last_active_window_beats_registry():
+    """With several Tekla versions installed/open, the last-used one wins over the registry."""
+    with patch("tekla_nest.services.tekla_api.sys") as mock_sys:
+        mock_sys.platform = "win32"
+        with patch.dict("os.environ", {}, clear=True), \
+             patch("tekla_nest.services.tekla_api._find_via_active_window", new=lambda: "running"), \
+             patch("tekla_nest.services.tekla_api._find_via_registry", new=lambda: "registry"):
+            assert find_tekla_bin() == "running"
+
+
+def test_registry_beats_subprocess_process_scan():
+    """Tekla closed: the instant registry read must answer before any PowerShell spawn."""
+    with patch("tekla_nest.services.tekla_api.sys") as mock_sys:
+        mock_sys.platform = "win32"
+        with patch.dict("os.environ", {}, clear=True), \
+             patch("tekla_nest.services.tekla_api._find_via_active_window", new=lambda: None), \
+             patch("tekla_nest.services.tekla_api._find_via_registry", new=lambda: "registry"), \
+             patch("tekla_nest.services.tekla_api._find_via_process",
+                   side_effect=AssertionError("subprocess scan ran before registry")):
+            assert find_tekla_bin() == "registry"
+
+
+def test_active_window_finder_resolves_bin(tmp_path):
+    """Z-order lookup (last used Tekla) resolves the exe to its bin folder."""
+    used = tmp_path / "2025" / "bin"
+    used.mkdir(parents=True)
+    exe = used / "TeklaStructures.exe"
+    exe.write_text("", encoding="utf-8")
+    from tekla_nest.services import tekla_api
+    with patch.object(tekla_api, "_last_active_tekla_exe", return_value=str(exe)):
+        assert tekla_api._find_via_active_window() == str(used)

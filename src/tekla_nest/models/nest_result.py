@@ -21,6 +21,9 @@ class ProfileResult:
     scrap_pct: float = 0.0  # waste from remnants <= scrap_threshold
     unfit_pieces: list[CutPiece] = field(default_factory=list)
     material: str = ""
+    trim_upsized_bars: int = 0
+    """Bars bought longer only because of the end trim (``trim_upsizes``)."""
+    trim_extra_mm: float = 0.0
 
     @property
     def has_unfit_pieces(self) -> bool:
@@ -32,7 +35,7 @@ class ProfileResult:
 
     @property
     def total_waste(self) -> float:
-        return sum(b.free_length for b in self.bars)
+        return sum(b.free_length + b.end_trim for b in self.bars)
 
     @property
     def utilization_pct(self) -> float:

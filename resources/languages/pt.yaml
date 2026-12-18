@@ -95,6 +95,7 @@ dialogs:
     close_guard_text: "Os resultados da otimização ainda não foram exportados. Exportar antes de fechar?"
     configuration_error_title: Erro de configuração
     license_issue_title: Problema de licença
+    app_already_running: "A aplicação já está em execução."
     export_title: Exportação
     pdf_saved: "PDF guardado em:\n{path}"
     excel_saved: "Excel guardado em:\n{path}"
@@ -105,6 +106,7 @@ dialogs:
     title: Escolher perfis a exportar
     prompt: "Selecione os grupos (perfil · material) a incluir:"
     empty_warn: "Selecione pelo menos um perfil para exportar."
+    purchase_only: "Apenas lista de compra (barras de mercado, formato fornecedor)"
   milestone:
     title: Marco
     label: "Marco / revisão (deixe em branco para omitir):"
@@ -145,6 +147,10 @@ toolbar:
   title_name: "Título {title}"
 
 chrome:
+  project_number:
+    label: Número de projeto Tekla
+    placeholder: "N.º projeto"
+    tooltip: "Número de projeto Tekla. Importar do Tekla só carrega peças se o modelo aberto tiver este número (Propriedades do projeto)."
   accessible_name: Barra superior da aplicação
   accessible_description: Marca, paleta de comandos, tema e idioma.
   command_palette:
@@ -195,10 +201,6 @@ insights:
     title: "Materiais misturados em {profile}"
     detail: "{material_count} materiais diferentes — reagrupar reduz o setup."
 
-report:
-  filter:
-    all: Todos os perfis
-
 status:
   ready: Pronto.
   image_attached: Imagem anexada ao relatorio.
@@ -211,7 +213,9 @@ status:
   csv_parts_empty: "CSV carregado — 0 peças encontradas. Verifique se quantidade e comprimento são diferentes de zero."
   csv_stock_empty: "CSV carregado — 0 entradas de stock encontradas. Verifique se quantidade e comprimento são diferentes de zero."
   csv_stock_loaded: "{count} entradas de stock carregadas para o separador 'Cliente'."
+  trim_upsized: "A sobra de {mm} mm passou {count} barra(s) para um comprimento maior (+{metres} m)."
   tekla_not_detected: "Tekla Structures não detetado. Abra o Tekla e clique em 'Carregar do Tekla' para conectar."
+  tekla_project_loaded: "Carregado do Tekla: {name} · #{number} · {count} peças · {time}"
 
 operations:
   load_parts: Carregamento de peças
@@ -230,6 +234,11 @@ operations:
 errors:
   csv_load_title: "Erro ao carregar CSV"
   tekla_load_title: "Erro de ligação ao Tekla"
+  tekla_project:
+    title: "Falha na verificação do projeto Tekla"
+    field_empty: "Introduza primeiro o número de projeto Tekla."
+    model_missing: "O modelo Tekla aberto não tem número de projeto definido. No Tekla, abra Ficheiro > Propriedades do projeto, preencha o Número, guarde o modelo e tente novamente."
+    mismatch: "Modelo Tekla errado aberto: campo \"{expected}\" vs modelo aberto \"{actual}\" ({name}). Nada foi importado."
   operations:
     no_part_provider: Nenhuma origem de peças configurada.
     no_parts_loaded: Nenhuma peça carregada.
@@ -306,6 +315,8 @@ errors:
     license_key_required: A chave de licença é obrigatória.
 
 report:
+  filter:
+    all: Todos os perfis
   title: Plano de Corte
   logo_alt: Logotipo M13S Nest
   generated_at: Gerado em
@@ -336,6 +347,7 @@ report:
     scrap_pct: Sobra %
     total: TOTAL
     purchase_sheet: Compras
+    order_title: Lista de compra
     linear_meters: Metros lineares
     site_image_sheet: Imagem do Local
   prep:
@@ -512,6 +524,8 @@ tables:
     tabs_description: Tabelas de stock de mercado e cliente
     market_tab: Mercado
     client_tab: Cliente
+    end_trim: "Reservar {mm} mm / barra"
+    end_trim_tip: "Reservar {mm} mm em cada barra de fábrica caso o topo não venha bem cortado. As sobras do cliente não são aparadas. Os comprimentos de compra mantêm-se."
     table_accessible_name: "Tabela {title}"
     headers:
       quantity: Quant.

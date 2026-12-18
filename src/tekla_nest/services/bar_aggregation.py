@@ -20,10 +20,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..models import NestResult
+from ..models.naming import canonical_name
 
 # A scope is either ``None`` (= keep everything) or a frozenset of
 # ``(profile, material)`` pairs to retain. Profile / material strings
-# compared case-insensitively after stripping.
+# are compared via ``canonical_name`` (case- and whitespace-insensitive).
 ReportScope = frozenset[tuple[str, str]] | None
 
 
@@ -59,11 +60,8 @@ class ProfilePrep:
     linear_m: float
 
 
-def _key(profile: str, material: str) -> tuple[str, str]:
-    return (
-        (profile or "").strip().lower(),
-        (material or "").strip().lower(),
-    )
+def scope_key(profile: str | None, material: str | None) -> tuple[str, str]:
+    return (canonical_name(profile), canonical_name(material))
 
 
 def filter_result(result: NestResult, scope: ReportScope) -> NestResult:
@@ -88,22 +86,23 @@ def filter_profiles(result: NestResult, scope: ReportScope) -> list:
     """
     if scope is None:
         return list(result.profiles)
+    keys = {scope_key(p, m) for p, m in scope}
     return [
         p for p in result.profiles
-        if _key(p.profile, p.material) in scope
+        if scope_key(p.profile, p.material) in keys
     ]
 
 
 def available_scope_keys(result: NestResult) -> list[tuple[str, str]]:
     """Distinct ``(profile, material)`` keys in stable display order.
 
-    Returned with original casing for display; callers wanting to filter
-    must lower-case via ``_key`` before building the scope frozenset.
+    Returned with original casing for display; scope matching is
+    spelling-insensitive (``scope_key``), so callers may pass these back as-is.
     """
     seen: set[tuple[str, str]] = set()
     out: list[tuple[str, str]] = []
     for p in result.profiles:
-        k = _key(p.profile, p.material)
+        k = scope_key(p.profile, p.material)
         if k in seen:
             continue
         seen.add(k)
@@ -125,8 +124,7 @@ def aggregate_purchase(
     for profile in profiles:
         for bar in profile.bars:
             key = (
-                profile.profile,
-                profile.material or bar.material,
+                *scope_key(profile.profile, profile.material or bar.material),
                 float(bar.original_length),
                 bar.source,
             )
@@ -158,8 +156,8 @@ def aggregate_prep(
         total_bars = sum(by_len.values())
         linear_m = sum(ln * c for ln, c in by_len.items()) / 1000.0
         out.append(ProfilePrep(
-            profile=profile.profile,
-            material=profile.material or "",
+            profile=canonical_name(profile.profile),
+            material=canonical_name(profile.material),
             by_length=ordered,
             total_bars=total_bars,
             linear_m=linear_m,

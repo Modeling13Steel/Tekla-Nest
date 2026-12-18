@@ -95,6 +95,7 @@ dialogs:
     close_guard_text: "Optimization results have not been exported. Export before closing?"
     configuration_error_title: Configuration Error
     license_issue_title: License Issue
+    app_already_running: "The application is already running."
     export_title: Export
     pdf_saved: "PDF saved to:\n{path}"
     excel_saved: "Excel saved to:\n{path}"
@@ -105,6 +106,7 @@ dialogs:
     title: Choose profiles to export
     prompt: "Pick which (profile · material) groups to include:"
     empty_warn: "Select at least one profile to export."
+    purchase_only: "Purchase list only (market bars, supplier format)"
   milestone:
     title: Milestone
     label: "Milestone / revision label (leave blank to omit):"
@@ -145,6 +147,10 @@ toolbar:
   title_name: "{title} title"
 
 chrome:
+  project_number:
+    label: Tekla project number
+    placeholder: "Project no."
+    tooltip: "Tekla project number. Import from Tekla only loads parts when the open model has this number (Project properties)."
   accessible_name: Application top bar
   accessible_description: Branding, command palette, theme and language controls.
   command_palette:
@@ -195,10 +201,6 @@ insights:
     title: "Mixed materials on {profile}"
     detail: "{material_count} different materials used — re-group to reduce setup."
 
-report:
-  filter:
-    all: All profiles
-
 status:
   ready: Ready.
   image_attached: Report image attached.
@@ -211,7 +213,9 @@ status:
   csv_parts_empty: "CSV loaded — 0 parts found. Check that quantidade and comprimento are non-zero."
   csv_stock_empty: "CSV loaded — 0 stock entries found. Check that quantidade and comprimento are non-zero."
   csv_stock_loaded: "{count} stock entries loaded into the Client tab."
+  trim_upsized: "Spare {mm} mm moved {count} bar(s) to a longer length (+{metres} m)."
   tekla_not_detected: "Tekla Structures not detected. Open Tekla and click 'Load from Tekla' to connect."
+  tekla_project_loaded: "Loaded from Tekla: {name} · #{number} · {count} parts · {time}"
 
 operations:
   load_parts: Load parts
@@ -230,6 +234,11 @@ operations:
 errors:
   csv_load_title: "CSV loading error"
   tekla_load_title: "Tekla connection error"
+  tekla_project:
+    title: "Tekla project check failed"
+    field_empty: "Enter the Tekla project number first."
+    model_missing: "The open Tekla model has no project number set. In Tekla, open File > Project properties, fill in the project Number, save the model and try again."
+    mismatch: "Wrong Tekla model open: field \"{expected}\" vs open model \"{actual}\" ({name}). Nothing was imported."
   operations:
     no_part_provider: No part provider configured.
     no_parts_loaded: No parts loaded.
@@ -306,6 +315,8 @@ errors:
     license_key_required: License key is required.
 
 report:
+  filter:
+    all: All profiles
   title: Cut Plan
   logo_alt: M13S Nest logo
   generated_at: Generated at
@@ -336,6 +347,7 @@ report:
     scrap_pct: Scrap %
     total: TOTAL
     purchase_sheet: Purchase
+    order_title: Purchase list
     linear_meters: Linear m
     site_image_sheet: Site Image
   prep:
@@ -512,6 +524,8 @@ tables:
     tabs_description: Market and client stock tables
     market_tab: Market
     client_tab: Client
+    end_trim: "Spare {mm} mm / bar"
+    end_trim_tip: "Reserve {mm} mm on every factory bar in case its end is not cut square. Client offcuts are not trimmed. Purchase lengths stay the same."
     table_accessible_name: "{title} table"
     headers:
       quantity: Quant.
