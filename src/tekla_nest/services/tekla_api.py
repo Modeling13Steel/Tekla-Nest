@@ -368,6 +368,17 @@ def get_project_name(model) -> str:
         return ""
 
 
+def get_project_number(model) -> str:
+    """Return ProjectInfo.ProjectNumber, or '' on any error / missing value.
+
+    Unverified against a live Tekla: read defensively via getattr.
+    """
+    try:
+        return str(getattr(model.GetProjectInfo(), "ProjectNumber", "") or "").strip()
+    except Exception:
+        return ""
+
+
 def get_report_property(
     obj,
     name: str,

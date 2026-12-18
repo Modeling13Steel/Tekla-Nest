@@ -147,6 +147,10 @@ toolbar:
   title_name: "{title} title"
 
 chrome:
+  project_number:
+    label: Tekla project number
+    placeholder: "Project no."
+    tooltip: "Tekla project number. Import from Tekla only loads parts when the open model has this number (Project properties)."
   accessible_name: Application top bar
   accessible_description: Branding, command palette, theme and language controls.
   command_palette:
@@ -214,6 +218,7 @@ status:
   csv_stock_empty: "CSV loaded — 0 stock entries found. Check that quantidade and comprimento are non-zero."
   csv_stock_loaded: "{count} stock entries loaded into the Client tab."
   tekla_not_detected: "Tekla Structures not detected. Open Tekla and click 'Load from Tekla' to connect."
+  tekla_project_loaded: "Loaded from Tekla: {name} · #{number} · {count} parts · {time}"
 
 operations:
   load_parts: Load parts
@@ -232,6 +237,11 @@ operations:
 errors:
   csv_load_title: "CSV loading error"
   tekla_load_title: "Tekla connection error"
+  tekla_project:
+    title: "Tekla project check failed"
+    field_empty: "Enter the Tekla project number first."
+    model_missing: "The open Tekla model has no project number set. In Tekla, open File > Project properties, fill in the project Number, save the model and try again."
+    mismatch: "Wrong Tekla model open: field \"{expected}\" vs open model \"{actual}\" ({name}). Nothing was imported."
   operations:
     no_part_provider: No part provider configured.
     no_parts_loaded: No parts loaded.

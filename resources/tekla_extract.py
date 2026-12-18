@@ -70,6 +70,12 @@ def _extract_parts(bin_path: str) -> dict:
         project_name = str(info.Name or "").strip()
     except Exception:
         project_name = ""
+    try:
+        # Unverified against a live Tekla: ProjectInfo.ProjectNumber.
+        info = model.GetProjectInfo()
+        project_number = str(getattr(info, "ProjectNumber", "") or "").strip()
+    except Exception:
+        project_number = ""
 
     parts: list[dict] = []
     enum = UI.ModelObjectSelector().GetSelectedObjects()
@@ -99,7 +105,7 @@ def _extract_parts(bin_path: str) -> dict:
             "material": material or "",
         })
 
-    return {"parts": parts, "project_name": project_name}
+    return {"parts": parts, "project_name": project_name, "project_number": project_number}
 
 
 def main() -> int:

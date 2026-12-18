@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QSizePolicy,
     QToolButton,
     QWidget,
@@ -64,8 +65,10 @@ class AppChrome(QWidget):
 
         self._title_label = QLabel(title)
         self._title_label.setObjectName("toolbarTitle")
+        # Ignored: the title yields its width first at narrow sizes so the
+        # project-number field + quick actions still fit at ~960 px.
         self._title_label.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
         )
         layout.addWidget(self._title_label, stretch=1)
 
@@ -74,6 +77,16 @@ class AppChrome(QWidget):
         self._action_layout.setSpacing(4)
         self._action_layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(self._action_layout)
+
+        # Tekla project number — sits left of "Import from Tekla"
+        # (the first quick action); the import is gated on it.
+        self.project_input = QLineEdit()
+        self.project_input.setObjectName("teklaProjectNumber")
+        self.project_input.setMaxLength(64)
+        self.project_input.setClearButtonEnabled(True)
+        self.project_input.setMinimumWidth(80)
+        self.project_input.setMaximumWidth(140)
+        self._action_layout.addWidget(self.project_input)
 
         self._palette_button = QToolButton()
         self._palette_button.setObjectName("paletteTrigger")
@@ -165,6 +178,13 @@ class AppChrome(QWidget):
         self._palette_button.setToolTip(tr("chrome.command_palette.tooltip"))
         self._update_theme_tooltip()
         self._language_combo.setToolTip(tr("chrome.language.tooltip"))
+        self.project_input.setPlaceholderText(tr("chrome.project_number.placeholder"))
+        self.project_input.setToolTip(tr("chrome.project_number.tooltip"))
+        set_accessibility(
+            self.project_input,
+            tr("chrome.project_number.label"),
+            tr("chrome.project_number.tooltip"),
+        )
 
     # ------------------------------------------------------------------
     # internals

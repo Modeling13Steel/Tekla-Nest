@@ -160,6 +160,7 @@ class TeklaPartProvider(PartProvider):
 
     def __init__(self) -> None:
         self.project_name: str = ""
+        self.project_number: str = ""
 
     def get_parts(self) -> list[PartEntry]:
         from ..services.tekla_api import find_tekla_bin
@@ -172,6 +173,7 @@ class TeklaPartProvider(PartProvider):
                 "  TEKLA_BIN_PATH, TEKLA_PATH, TeklaPath"
             )
 
+        self.project_number = ""
         if _is_frozen():
             raw, project_name = self._load_via_subprocess(bin_path)
         else:
@@ -214,16 +216,17 @@ class TeklaPartProvider(PartProvider):
 
         data = json.loads(proc.stdout)
         if isinstance(data, dict):
+            self.project_number = str(data.get("project_number") or "").strip()
             return data.get("parts", []), str(data.get("project_name", "") or "")
         return data, ""
 
     # ── Strategy 2: in-process (running from source) ─────────
 
-    @staticmethod
-    def _load_in_process(bin_path: str) -> tuple[list[dict], str]:
+    def _load_in_process(self, bin_path: str) -> tuple[list[dict], str]:
         from ..services.tekla_api import (
             connect_model,
             get_project_name,
+            get_project_number,
             get_report_property,
             get_selected_objects,
             load_tekla_assemblies,
@@ -232,6 +235,7 @@ class TeklaPartProvider(PartProvider):
         load_tekla_assemblies(bin_path)
         model = connect_model()
         project_name = get_project_name(model)
+        self.project_number = get_project_number(model)
 
         raw: list[dict[str, object]] = []
         for obj in get_selected_objects(model):
